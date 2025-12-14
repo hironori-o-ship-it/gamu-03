@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ブラックジャック - 練習＆オンライン</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        /* --- フォント設定 --- */
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700&family=Pinyon+Script&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap');
+
+        :root {
+            --color-bg-main: #0b2e1f; /* 深緑ベース */
+            --color-bg-accent: #143d29;
+            --color-gold-light: #f0e68c;
+            --color-gold-main: #d4af37;
+            --color-gold-dark: #99740e;
+            --font-script: 'Pinyon Script', cursive;
+            --font-serif: 'Noto Serif JP', 'Crimson Text', serif;
+        }
+
+        body {
+            font-family: var(--font-serif);
+            background-color: var(--color-bg-main);
+            /* 深緑のシームレスな背景 */
+            background-image: radial-gradient(circle at 50% 30%, #1a4531 0%, #0b2e1f 80%);
+            background-attachment: fixed;
+            background-size: cover;
+            color: var(--color-gold-light);
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        /* --- テキストスタイル --- */
+        .text-gold { color: var(--color-gold-light); }
+        .text-gold-accent { color: var(--color-gold-main); }
+        
+        .elegant-title {
+            font-family: var(--font-script);
+            background: linear-gradient(to bottom, #fffecd 0%, #d4af37 50%, #99740e 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0px 2px 2px rgba(0,0,0,0.3));
+            line-height: 1.1;
+        }
+
+        .elegant-subtitle {
+            font-family: var(--font-serif);
+            letter-spacing: 0.2em;
+            color: #a89f81;
+            text-shadow: 0px 1px 1px rgba(0,0,0,0.3);
+        }
+
+        /* --- コンテナ設定（境界線なし・シームレス） --- */
+        .game-container {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+        }
+
+        /* --- カードデザイン --- */
+        .card {
+            width: 80px;
+            height: 112px;
+            background-color: #f8f8f8;
+            border-radius: 6px;
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.4);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 6px;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            font-size: 1.1rem;
+            position: relative;
+            transition: transform 0.3s ease-out;
+            user-select: none;
+            margin-right: -40px; /* 重なり */
+            color: #111;
+        }
+        .card:last-child { margin-right: 0; }
+        .card:hover { transform: translateY(-10px) scale(1.05); z-index: 20; }
+        
+        .card.red { color: #b91c1c; }
+        .card.black { color: #1a1a1a; }
+
+        .card-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2.5rem;
+            opacity: 0.8;
+        }
+
+        .card-corner-bottom {
+            align-self: flex-end;
+            transform: rotate(180deg);
+        }
+
+        .card-back {
+            background: repeating-linear-gradient(45deg, #1e3a8a, #1e3a8a 10px, #172554 10px, #172554 20px);
+            border: 2px solid #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card-back::after {
+            content: "⚜";
+            font-size: 2rem;
+            color: rgba(255,255,255,0.2);
+        }
+
+        @keyframes deal {
+            from { opacity: 0; transform: translateY(-50px) scale(0.8); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-deal { animation: deal 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        /* --- UIコンポーネント --- */
+        .btn-gold {
+            background: linear-gradient(to bottom, #d4af37 0%, #aa8a2e 100%);
+            color: #1a2e05;
+            border: 1px solid #f0e68c;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            font-family: var(--font-serif);
+            font-weight: bold;
+            letter-spacing: 0.1em;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+        .btn-gold:hover:not(:disabled) {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+        }
+        .btn-gold:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+        .btn-gold:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            filter: grayscale(0.8);
+        }
+
+        .status-badge {
+            background: rgba(20, 61, 41, 0.8);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            color: var(--color-gold-light);
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            backdrop-filter: blur(4px);
+        }
+
+        /* チップボタン */
+        .chip {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: 4px dashed rgba(255,255,255,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            cursor: pointer;
+            transition: transform 0.2s;
+            font-family: monospace;
+        }
+        .chip:hover { transform: scale(1.1); }
+        .chip-blue { background: radial-gradient(#3b82f6, #1d4ed8); border-color: #93c5fd; }
+        .chip-red { background: radial-gradient(#ef4444, #b91c1c); border-color: #fca5a5; }
+        .chip-yellow { background: radial-gradient(#eab308, #a16207); border-color: #fde047; color: #333; }
+
+        /* 入力フォーム */
+        .input-elegant {
+            background: rgba(0,0,0,0.2);
+            border: 1px solid var(--color-gold-dark);
+            color: var(--color-gold-light);
+            padding: 8px 12px;
+            border-radius: 4px;
+            outline: none;
+            font-family: var(--font-serif);
+        }
+        .input-elegant:focus {
+            border-color: var(--color-gold-light);
+            box-shadow: 0 0 8px rgba(212, 175, 55, 0.2);
+        }
+
+        @media (max-width: 640px) {
+            .card { width: 60px; height: 84px; font-size: 0.9rem; margin-right: -30px; }
+            .elegant-title { font-size: 3rem; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- ヘッダー -->
+    <header class="mb-4 text-center w-full max-w-5xl z-10">
+        <h1 class="elegant-title text-6xl md:text-8xl mb-2">Black Jack</h1>
+        <p class="elegant-subtitle text-sm md:text-lg border-b border-[#d4af37]/30 inline-block pb-1">
+            大人の遊戯室
+        </p>
+    </header>
+
+    <!-- メインゲーム画面（シームレス） -->
+    <main id="game-app" class="game-container w-full max-w-4xl min-h-[600px] flex flex-col relative z-10">
+        
+        <!-- ================= ロビー画面 ================= -->
+        <div id="lobby-screen" class="flex flex-col items-center justify-center flex-1 gap-8 p-6 animate-fade-in">
+            <div class="bg-[#143d29]/80 p-8 rounded-xl border border-[#d4af37]/20 shadow-xl max-w-md w-full backdrop-blur-sm text-center">
+                <h2 class="text-2xl text-gold-accent font-serif mb-6">ラウンジ入室</h2>
+                
+                <!-- 接続ステータス -->
+                <div id="connection-status" class="text-xs text-emerald-400 mb-6 flex items-center justify-center gap-2">
+                    <span class="w-2 h-2 bg-gray-500 rounded-full animate-pulse"></span>
+                    システム起動中...
+                </div>
+
+                <div class="space-y-6">
+                    <!-- ルーム作成 -->
+                    <div class="pb-6 border-b border-[#d4af37]/10" id="online-controls">
+                        <button id="btn-create-room" class="btn-gold w-full py-3 rounded text-lg mb-2 opacity-50 cursor-not-allowed" disabled>
+                            プライベートルーム作成
+                        </button>
+                        <p class="text-xs text-gold opacity-60">オンライン機能準備中...</p>
+                        
+                        <div class="flex gap-2 mt-4">
+                            <input type="text" id="room-id-input" placeholder="4桁のルームID" class="input-elegant flex-1 text-center uppercase tracking-widest" disabled>
+                        </div>
+                        <button id="btn-join-room" class="btn-gold w-full py-3 rounded text-lg mt-2 opacity-50 cursor-not-allowed" disabled>
+                            ルームに参加
+                        </button>
+                    </div>
+
+                    <!-- 練習モード（デフォルトでここへ誘導） -->
+                    <div class="pt-2">
+                         <button id="btn-start-offline" onclick="startSinglePlayer()" class="btn-gold w-full py-3 rounded text-lg mb-2 ring-2 ring-gold/50 shadow-lg">
+                            練習モードで遊ぶ (CPU対戦)
+                         </button>
+                         <p class="text-xs text-gold opacity-80">通信なしですぐに開始できます</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 待機画面 ================= -->
+        <div id="waiting-screen" class="hidden flex flex-col items-center justify-center flex-1 gap-6 p-6">
+            <div class="animate-spin text-5xl">⚜</div>
+            <h2 class="text-2xl text-gold font-serif">対戦相手を待っています...</h2>
+            <div class="bg-black/20 px-6 py-3 rounded border border-gold/30">
+                <p class="text-xs text-gold opacity-70 mb-1 uppercase tracking-widest">ルーム ID</p>
+                <p id="display-room-id" class="text-3xl font-mono text-white tracking-widest select-all cursor-pointer">---</p>
+            </div>
+            <p class="text-sm text-gold opacity-80">このIDを対戦相手に伝えてください</p>
+        </div>
+
+        <!-- ================= ゲームテーブル ================= -->
+        <div id="game-table" class="hidden flex flex-col flex-1 justify-between py-4 relative">
+            
+            <!-- ターン表示オーバーレイ -->
+            <div id="turn-indicator" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none transition-opacity duration-300 opacity-0">
+                <div class="bg-[#0b2e1f]/90 border border-gold px-8 py-4 rounded-lg shadow-2xl backdrop-blur text-center">
+                    <p id="turn-text" class="text-2xl text-gold font-serif italic">あなたのターン</p>
+                </div>
+            </div>
+
+            <!-- 結果オーバーレイ -->
+            <div id="result-overlay" class="hidden absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-40 w-full text-center pointer-events-none">
+                <div class="inline-block bg-gradient-to-r from-[#d4af37] to-[#b8860b] p-1 rounded shadow-2xl transform scale-110">
+                    <div class="bg-[#0b2e1f] px-12 py-6 rounded">
+                        <h2 id="result-title" class="text-4xl md:text-5xl font-serif text-gold mb-2">勝者</h2>
+                        <p id="result-desc" class="text-gold opacity-80 font-mono"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 上部: 対戦相手（ディーラー/ホスト または ゲスト） -->
+            <div class="flex flex-col items-center relative">
+                <div class="flex items-center gap-4 mb-2">
+                    <div class="text-center">
+                        <h3 id="top-player-name" class="text-gold font-serif text-lg tracking-widest border-b border-transparent">対戦相手</h3>
+                        <div class="flex justify-center mt-1">
+                             <span id="top-status" class="status-badge opacity-0 transition-opacity">思考中...</span>
+                        </div>
+                    </div>
+                    <div id="top-score-display" class="hidden w-8 h-8 rounded-full bg-black/40 border border-gold/20 flex items-center justify-center text-sm font-mono text-gold">
+                        0
+                    </div>
+                </div>
+                
+                <!-- 相手の手札 -->
+                <div id="top-hand" class="flex justify-center items-center h-[120px] pl-10">
+                    <!-- カードはここに挿入されます -->
+                    <div class="border-2 border-dashed border-gold/20 rounded w-[80px] h-[112px] flex items-center justify-center text-gold/20 text-xs">EMPTY</div>
+                </div>
+            </div>
+
+            <!-- 中央: 情報 & デッキ -->
+            <div class="flex items-center justify-center gap-8 my-2 opacity-80">
+                <div class="text-center">
+                    <p class="text-[10px] uppercase tracking-widest text-gold opacity-60">賭け金</p>
+                    <p id="pot-display" class="text-xl font-mono text-gold">$0</p>
+                </div>
+                <div class="w-20 h-28 bg-[#143d29] rounded border border-gold/10 relative shadow-inner flex items-center justify-center">
+                    <div class="text-2xl opacity-20 text-gold">⚜</div>
+                </div>
+                <div class="text-center">
+                    <p class="text-[10px] uppercase tracking-widest text-gold opacity-60">部屋番</p>
+                    <p class="text-xs font-mono text-gold" id="room-id-small">---</p>
+                </div>
+            </div>
+
+            <!-- 下部: あなた（プレイヤー） -->
+            <div class="flex flex-col items-center mb-2">
+                <!-- あなたの手札 -->
+                <div id="bottom-hand" class="flex justify-center items-center h-[120px] pl-10 mb-4">
+                     <!-- カードはここに挿入されます -->
+                     <div class="border-2 border-dashed border-gold/20 rounded w-[80px] h-[112px] flex items-center justify-center text-gold/20 text-xs">EMPTY</div>
+                </div>
+
+                <div class="flex items-center gap-4">
+                    <div class="text-center">
+                        <h3 id="bottom-player-name" class="text-gold font-serif text-lg tracking-widest text-shadow-sm">あなた</h3>
+                         <div class="flex justify-center mt-1">
+                             <span id="bottom-status" class="status-badge opacity-0 transition-opacity">あなたの番</span>
+                        </div>
+                    </div>
+                    <div id="bottom-score-display" class="w-8 h-8 rounded-full bg-black/40 border border-gold/20 flex items-center justify-center text-sm font-mono text-gold">
+                        0
+                    </div>
+                </div>
+            </div>
+
+            <!-- コントロールエリア -->
+            <div class="h-[100px] w-full flex items-center justify-center relative">
+                
+                <!-- ベット操作 -->
+                <div id="controls-betting" class="flex flex-col items-center gap-3 transition-all duration-300 w-full absolute">
+                    <p class="text-xs text-gold/70 uppercase tracking-widest">ベット額を選択してください</p>
+                    <div class="flex gap-6">
+                        <div onclick="placeBet(10)" class="chip chip-blue">$10</div>
+                        <div onclick="placeBet(50)" class="chip chip-red">$50</div>
+                        <div onclick="placeBet(100)" class="chip chip-yellow">$100</div>
+                    </div>
+                </div>
+
+                <!-- アクション操作 -->
+                <div id="controls-action" class="hidden flex gap-4 transition-all duration-300 w-full justify-center absolute">
+                    <button onclick="doAction('hit')" class="btn-gold py-3 px-8 rounded min-w-[120px]">ヒット</button>
+                    <button onclick="doAction('stand')" class="btn-gold py-3 px-8 rounded min-w-[120px] border-red-800/50 bg-none bg-red-900/40 text-red-100 hover:bg-red-900/60">スタンド</button>
+                </div>
+
+                <!-- 結果操作 -->
+                <div id="controls-result" class="hidden flex gap-4 transition-all duration-300 w-full justify-center absolute">
+                    <button onclick="resetRound()" class="btn-gold py-3 px-10 rounded animate-pulse">次のラウンドへ</button>
+                    <!-- オフライン時のみロビーへ戻るボタン -->
+                    <button onclick="location.reload()" class="btn-gold py-3 px-8 rounded border-none bg-black/50 text-xs" id="btn-back-lobby" style="display:none">ロビーへ</button>
+                </div>
+                
+                 <!-- 待機メッセージ -->
+                <div id="controls-waiting" class="hidden w-full text-center absolute">
+                    <p class="text-gold opacity-60 text-sm animate-pulse">対戦相手の操作待ち...</p>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- フッター -->
+    <footer class="mt-4 text-[10px] text-gold/30 font-serif tracking-widest text-center">
+        BLACKJACK PROJECT &copy; 2025<br>
+        DESIGNED FOR IMMERSIVE EXPERIENCE
+    </footer>
+
+    <!-- Firebase SDKs (Optional) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, onSnapshot, updateDoc, arrayUnion, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // グローバル変数にセット（読み込めた場合のみ）
+        window.firebaseModules = { initializeApp, getAuth, signInAnonymously, onAuthStateChanged, getFirestore, collection, doc, setDoc, getDoc, onSnapshot, updateDoc, arrayUnion, increment };
+        
+        // メインスクリプトに通知
+        window.dispatchEvent(new Event('firebase-loaded'));
+    </script>
+
+    <!-- ゲームロジック -->
+    <script>
+        // --- 変数定義 ---
+        let db, auth, user;
+        let currentRoomId = null;
+        let isHost = false;
+        let unsubscribeRoom = null;
+        let gameData = null; 
+        let isOffline = true; // デフォルトはオフライン安全策
+        
+        // --- 設定 ---
+        const APP_ID = "blackjack-master-v1";
+        const COLLECTION_PATH = ['artifacts', APP_ID, 'public', 'data', 'rooms'];
+        
+        // --- 初期化ロジック ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Firebaseのロード待ち（少し待ってロードされなければオフライン確定）
+            const checkFirebase = () => {
+                if (window.firebaseModules) {
+                    initOnline();
+                } else {
+                    console.log("Firebase not loaded yet. Waiting...");
+                    // 2秒待ってもダメならオフラインモード表示を更新
+                    setTimeout(() => {
+                        if (!window.firebaseModules) {
+                            enableOfflineUIOnly();
+                        }
+                    }, 2000);
+                }
+            };
+
+            // イベントリスナーまたはタイマーでチェック
+            window.addEventListener('firebase-loaded', initOnline);
+            checkFirebase();
+        });
+
+        function enableOfflineUIOnly() {
+            document.getElementById('connection-status').innerHTML = '<span class="text-yellow-400">● 練習モード (通信不可)</span>';
+            console.warn("Offline fallback enabled.");
+        }
+
+        async function initOnline() {
+            try {
+                const { initializeApp, getAuth, signInAnonymously, onAuthStateChanged, getFirestore } = window.firebaseModules;
+                
+                const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+                
+                if (!firebaseConfig.apiKey) {
+                    enableOfflineUIOnly();
+                    return;
+                }
+
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                document.getElementById('connection-status').innerHTML = '<span class="text-emerald-400">● オンライン接続完了</span>';
+                
+                // オンライン用UIを有効化
+                document.getElementById('btn-create-room').disabled = false;
+                document.getElementById('btn-create-room').classList.remove('opacity-50', 'cursor-not-allowed');
+                document.getElementById('btn-join-room').disabled = false;
+                document.getElementById('btn-join-room').classList.remove('opacity-50', 'cursor-not-allowed');
+                document.getElementById('room-id-input').disabled = false;
+                
+                // テキスト更新
+                document.querySelector('#online-controls p').innerText = "ホスト（親）になるか、ゲスト（子）として参加";
+
+                onAuthStateChanged(auth, (u) => {
+                    if (u) {
+                        user = u;
+                        console.log("Logged in as:", user.uid);
+                    } else {
+                        signInAnonymously(auth);
+                    }
+                });
+                
+                // ボタンイベント
+                document.getElementById('btn-create-room').onclick = createRoom;
+                document.getElementById('btn-join-room').onclick = joinRoom;
+
+            } catch (e) {
+                console.error("Firebase Init Error:", e);
+                enableOfflineUIOnly();
+            }
+        }
+
+        // --- ルーム管理 (オンライン時) ---
+
+        async function createRoom() {
+            if (!window.firebaseModules) return alert("通信エラーです。練習モードをご利用ください。");
+            if (!user) return alert("接続中... 少々お待ちください");
+            
+            const { doc, setDoc } = window.firebaseModules;
+            
+            const roomId = Math.floor(1000 + Math.random() * 9000).toString();
+            currentRoomId = roomId;
+            isHost = true;
+            isOffline = false;
+
+            const roomRef = doc(db, ...COLLECTION_PATH, roomId);
+            
+            await setDoc(roomRef, {
+                hostId: user.uid,
+                guestId: null,
+                status: 'waiting', 
+                turn: 'guest',
+                deck: [],
+                pot: 0,
+                host: { hand: [], score: 0, status: 'idle', bet: 0 },
+                guest: { hand: [], score: 0, status: 'idle', bet: 0 },
+                winner: null
+            });
+
+            enterWaitingRoom();
+            subscribeToRoom(roomId);
+        }
+
+        async function joinRoom() {
+            if (!window.firebaseModules) return alert("通信エラーです。練習モードをご利用ください。");
+            if (!user) return alert("接続中... 少々お待ちください");
+
+            const { doc, getDoc, updateDoc } = window.firebaseModules;
+            
+            const inputId = document.getElementById('room-id-input').value.trim();
+            if (inputId.length !== 4) return alert("正しい4桁のルームIDを入力してください。");
+
+            const roomRef = doc(db, ...COLLECTION_PATH, inputId);
+            const snap = await getDoc(roomRef);
+
+            if (!snap.exists()) return alert("指定されたルームが見つかりません。");
+            if (snap.data().guestId && snap.data().guestId !== user.uid) return alert("このルームは既に満員です。");
+
+            currentRoomId = inputId;
+            isHost = false;
+            isOffline = false;
+            
+            await updateDoc(roomRef, {
+                guestId: user.uid,
+                status: 'betting'
+            });
+
+            subscribeToRoom(inputId);
+        }
+
+        function subscribeToRoom(roomId) {
+            const { doc, onSnapshot } = window.firebaseModules;
+            const roomRef = doc(db, ...COLLECTION_PATH, roomId);
+
+            unsubscribeRoom = onSnapshot(roomRef, (doc) => {
+                if (doc.exists()) {
+                    gameData = doc.data();
+                    renderGameState();
+                }
+            });
+        }
+
+        // --- オフライン / CPUモード ---
+        
+        window.startSinglePlayer = () => {
+            isOffline = true;
+            currentRoomId = "CPU-ROOM";
+            isHost = false; 
+
+            // ローカルでゲームデータ初期化
+            gameData = {
+                status: 'betting',
+                turn: 'guest',
+                deck: createDeck(),
+                pot: 0,
+                host: { hand: [], score: 0, status: 'idle' }, // CPU
+                guest: { hand: [], score: 0, status: 'idle' }, // プレイヤー
+                winner: null
+            };
+            
+            renderGameState();
+        };
+
+        // --- ゲームロジック ---
+
+        function createDeck() {
+            const suits = ['♠', '♥', '♦', '♣'];
+            const values = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+            let deck = [];
+            for (let s of suits) {
+                for (let v of values) {
+                    deck.push({ suit: s, value: v });
+                }
+            }
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return deck;
+        }
+
+        function calculateScore(hand) {
+            let score = 0;
+            let aces = 0;
+            for (let c of hand) {
+                let val = c.value;
+                if (['J','Q','K'].includes(val)) score += 10;
+                else if (val === 'A') { score += 11; aces++; }
+                else score += parseInt(val);
+            }
+            while (score > 21 && aces > 0) {
+                score -= 10;
+                aces--;
+            }
+            return score;
+        }
+
+        // アクション: ベット
+        window.placeBet = async (amount) => {
+            if(!gameData) return;
+
+            if (isOffline || !isHost) {
+                const deck = createDeck();
+                const gHand = [deck.pop(), deck.pop()];
+                const hHand = [deck.pop(), deck.pop()];
+
+                const updates = {
+                    pot: amount * 2,
+                    deck: deck,
+                    'guest.bet': amount,
+                    'guest.hand': gHand,
+                    'guest.score': calculateScore(gHand),
+                    'guest.status': 'playing',
+                    'host.hand': hHand,
+                    'host.score': calculateScore(hHand),
+                    'host.status': 'playing',
+                    status: 'playing',
+                    turn: 'guest'
+                };
+
+                if (isOffline) {
+                    updateLocalGameData(updates);
+                    renderGameState();
+                } else {
+                    const { doc, updateDoc } = window.firebaseModules;
+                    const roomRef = doc(db, ...COLLECTION_PATH, currentRoomId);
+                    await updateDoc(roomRef, updates);
+                }
+            } else {
+                alert("ゲストがベットするのを待っています。");
+            }
+        };
+
+        // アクション: ヒット/スタンド
+        window.doAction = async (action) => {
+            if(!gameData) return;
+            
+            const myRole = isHost ? 'host' : 'guest';
+            if (gameData.turn !== myRole) return;
+
+            let updates = {};
+            let newHand = [...gameData[myRole].hand];
+            let newDeck = [...gameData.deck];
+
+            if (action === 'hit') {
+                const card = newDeck.pop();
+                newHand.push(card);
+                const score = calculateScore(newHand);
+                
+                updates[`${myRole}.hand`] = newHand;
+                updates[`${myRole}.score`] = score;
+                updates['deck'] = newDeck;
+
+                if (score > 21) {
+                    updates[`${myRole}.status`] = 'bust';
+                    if (myRole === 'guest') {
+                        updates['turn'] = 'host';
+                        if(isOffline) setTimeout(runCpuTurn, 500);
+                    } else {
+                        updates['status'] = 'result';
+                        determineWinner(updates);
+                    }
+                }
+            } else if (action === 'stand') {
+                updates[`${myRole}.status`] = 'stand';
+                if (myRole === 'guest') {
+                    updates['turn'] = 'host';
+                    if(isOffline) setTimeout(runCpuTurn, 500);
+                } else {
+                    updates['status'] = 'result';
+                    determineWinner(updates);
+                }
+            }
+            
+            if (isOffline) {
+                updateLocalGameData(updates);
+                if (gameData.guest.status === 'bust') {
+                     let res = {}; 
+                     determineWinner(res);
+                     updateLocalGameData({...res, status: 'result'});
+                }
+                renderGameState();
+            } else {
+                if (updates[`${myRole}.status`] === 'bust' && myRole === 'guest') {
+                     updates['status'] = 'result';
+                     updates['winner'] = 'host';
+                     updates['winReason'] = 'ゲスト バースト';
+                }
+                const { doc, updateDoc } = window.firebaseModules;
+                const roomRef = doc(db, ...COLLECTION_PATH, currentRoomId);
+                await updateDoc(roomRef, updates);
+            }
+        };
+
+        function runCpuTurn() {
+            if (!isOffline) return;
+            
+            let cpuHand = [...gameData.host.hand];
+            let deck = [...gameData.deck];
+            let cpuScore = calculateScore(cpuHand);
+            
+            const guestBusted = gameData.guest.status === 'bust';
+
+            if (!guestBusted) {
+                while (cpuScore < 17) {
+                    cpuHand.push(deck.pop());
+                    cpuScore = calculateScore(cpuHand);
+                }
+            }
+
+            let updates = {
+                'host.hand': cpuHand,
+                'host.score': cpuScore,
+                'host.status': cpuScore > 21 ? 'bust' : 'stand',
+                'deck': deck,
+                'status': 'result'
+            };
+            
+            updateLocalGameData(updates);
+            
+            let res = {};
+            determineWinner(res); 
+            updateLocalGameData(res);
+            
+            renderGameState();
+        }
+
+        function updateLocalGameData(updates) {
+            for (let key in updates) {
+                if (key.includes('.')) {
+                    const [parent, child] = key.split('.');
+                    if (!gameData[parent]) gameData[parent] = {};
+                    gameData[parent][child] = updates[key];
+                } else {
+                    gameData[key] = updates[key];
+                }
+            }
+        }
+
+        function determineWinner(updatesObj) {
+            const getVal = (path) => {
+                if (updatesObj[path] !== undefined) return updatesObj[path];
+                const parts = path.split('.');
+                if (parts.length > 1) return gameData[parts[0]][parts[1]];
+                return gameData[path];
+            };
+
+            const gScore = getVal('guest.score');
+            const hScore = getVal('host.score');
+            const gStatus = getVal('guest.status');
+            const hStatus = getVal('host.status');
+
+            let winner = 'draw';
+            let reason = '引き分け';
+
+            if (gStatus === 'bust') { winner = 'host'; reason = 'ゲスト バースト'; }
+            else if (hStatus === 'bust') { winner = 'guest'; reason = 'ディーラー バースト'; }
+            else {
+                if (gScore > hScore) { winner = 'guest'; reason = 'スコア勝利'; }
+                else if (hScore > gScore) { winner = 'host'; reason = 'スコア勝利'; }
+            }
+
+            updatesObj['winner'] = winner;
+            updatesObj['winReason'] = reason;
+        }
+
+        window.resetRound = async () => {
+             if (isOffline) {
+                 updateLocalGameData({
+                     status: 'betting',
+                     turn: 'guest',
+                     'host.hand': [],
+                     'host.score': 0,
+                     'host.status': 'idle',
+                     'guest.hand': [],
+                     'guest.score': 0,
+                     'guest.status': 'idle',
+                     winner: null,
+                     deck: []
+                 });
+                 renderGameState();
+                 return;
+             }
+
+             if (!isHost) return;
+             const { doc, updateDoc } = window.firebaseModules;
+             const roomRef = doc(db, ...COLLECTION_PATH, currentRoomId);
+             
+             await updateDoc(roomRef, {
+                 status: 'betting',
+                 turn: 'guest',
+                 'host.hand': [],
+                 'host.score': 0,
+                 'host.status': 'idle',
+                 'guest.hand': [],
+                 'guest.score': 0,
+                 'guest.status': 'idle',
+                 winner: null,
+                 deck: []
+             });
+        }
+
+        // --- 描画処理 ---
+
+        function enterWaitingRoom() {
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('waiting-screen').classList.remove('hidden');
+            document.getElementById('display-room-id').innerText = currentRoomId;
+        }
+
+        function renderGameState() {
+            const lobby = document.getElementById('lobby-screen');
+            const waiting = document.getElementById('waiting-screen');
+            const game = document.getElementById('game-table');
+
+            if (isOffline) {
+                lobby.classList.add('hidden');
+                waiting.classList.add('hidden');
+                game.classList.remove('hidden');
+                document.getElementById('room-id-small').innerText = `ID: CPU`;
+                document.getElementById('pot-display').innerText = `$${gameData.pot}`;
+                
+                const myRole = 'guest';
+                const oppRole = 'host';
+                renderBoard(myRole, oppRole);
+                
+                document.getElementById('btn-back-lobby').style.display = 'inline-block';
+                return;
+            } else {
+                document.getElementById('btn-back-lobby').style.display = 'none';
+            }
+
+            if (gameData.status === 'waiting') {
+                lobby.classList.add('hidden');
+                waiting.classList.remove('hidden');
+                game.classList.add('hidden');
+                if (isHost) document.getElementById('display-room-id').innerText = currentRoomId;
+                return;
+            }
+
+            lobby.classList.add('hidden');
+            waiting.classList.add('hidden');
+            game.classList.remove('hidden');
+            document.getElementById('room-id-small').innerText = `ID: ${currentRoomId}`;
+            document.getElementById('pot-display').innerText = `$${gameData.pot}`;
+
+            const myRole = isHost ? 'host' : 'guest';
+            const oppRole = isHost ? 'guest' : 'host';
+            renderBoard(myRole, oppRole);
+        }
+
+        function renderBoard(myRole, oppRole) {
+            const myData = gameData[myRole];
+            const oppData = gameData[oppRole];
+
+            renderHand(document.getElementById('bottom-hand'), myData.hand, false);
+            const shouldHide = gameData.status !== 'result';
+            renderHand(document.getElementById('top-hand'), oppData.hand, shouldHide);
+
+            document.getElementById('bottom-score-display').innerText = myData.score;
+            document.getElementById('top-score-display').innerText = shouldHide ? "?" : oppData.score;
+            if(!shouldHide) document.getElementById('top-score-display').classList.remove('hidden');
+            else document.getElementById('top-score-display').classList.add('hidden');
+
+            if (isOffline) {
+                document.getElementById('bottom-player-name').innerText = "あなた (プレイヤー)";
+                document.getElementById('top-player-name').innerText = "CPU (ディーラー)";
+            } else {
+                document.getElementById('bottom-player-name').innerText = "あなた " + (isHost ? "(ホスト)" : "(ゲスト)");
+                document.getElementById('top-player-name').innerText = "対戦相手 " + (isHost ? "(ゲスト)" : "(ホスト)");
+            }
+
+            const controlsBet = document.getElementById('controls-betting');
+            const controlsAct = document.getElementById('controls-action');
+            const controlsRes = document.getElementById('controls-result');
+            const controlsWait = document.getElementById('controls-waiting');
+            const turnInd = document.getElementById('turn-indicator');
+            const resultOver = document.getElementById('result-overlay');
+
+            controlsBet.classList.add('hidden');
+            controlsAct.classList.add('hidden');
+            controlsRes.classList.add('hidden');
+            controlsWait.classList.add('hidden');
+            resultOver.classList.add('hidden');
+            turnInd.style.opacity = '0';
+
+            updateStatusBadge('bottom-status', myData.status);
+            updateStatusBadge('top-status', oppData.status);
+
+            if (gameData.status === 'betting') {
+                if (isOffline || !isHost) controlsBet.classList.remove('hidden');
+                else controlsWait.classList.remove('hidden'); 
+            } 
+            else if (gameData.status === 'playing') {
+                if (gameData.turn === myRole) {
+                    controlsAct.classList.remove('hidden');
+                    turnInd.style.opacity = '1';
+                    document.getElementById('turn-text').innerText = "あなたのターン";
+                } else {
+                    controlsWait.classList.remove('hidden');
+                    turnInd.style.opacity = '1';
+                    document.getElementById('turn-text').innerText = "相手が思考中...";
+                }
+            }
+            else if (gameData.status === 'result') {
+                resultOver.classList.remove('hidden');
+                const iWon = gameData.winner === myRole;
+                const draw = gameData.winner === 'draw';
+                
+                document.getElementById('result-title').innerText = draw ? "引き分け" : (iWon ? "あなたの勝ち" : "あなたの負け");
+                document.getElementById('result-title').className = "text-4xl md:text-5xl font-serif mb-2 " + (draw ? "text-gray-300" : (iWon ? "text-gold" : "text-red-400"));
+                document.getElementById('result-desc').innerText = gameData.winReason || "";
+
+                if (isOffline || isHost) controlsRes.classList.remove('hidden');
+                else controlsWait.classList.remove('hidden');
+            }
+        }
+
+        function renderHand(container, cards, hideFirst) {
+            container.innerHTML = '';
+            if (!cards || cards.length === 0) {
+                container.innerHTML = '<div class="border-2 border-dashed border-gold/20 rounded w-[80px] h-[112px] flex items-center justify-center text-gold/20 text-xs">なし</div>';
+                return;
+            }
+
+            cards.forEach((card, index) => {
+                const el = document.createElement('div');
+                el.className = 'card animate-deal';
+                
+                if (hideFirst && index === 0) {
+                    el.classList.add('card-back');
+                } else {
+                    const isRed = card.suit === '♥' || card.suit === '♦';
+                    el.classList.add(isRed ? 'red' : 'black');
+                    el.innerHTML = `
+                        <div class="card-corner-top text-xs">${card.value}<br>${card.suit}</div>
+                        <div class="card-center">${card.suit}</div>
+                        <div class="card-corner-bottom text-xs">${card.value}<br>${card.suit}</div>
+                    `;
+                }
+                container.appendChild(el);
+            });
+        }
+
+        function updateStatusBadge(id, status) {
+            const el = document.getElementById(id);
+            let statusText = status;
+            if(status === 'idle') statusText = '';
+            if(status === 'playing') statusText = ''; 
+            if(status === 'bust') statusText = 'バースト';
+            if(status === 'stand') statusText = 'スタンド';
+
+            if(!statusText) { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); return; }
+            el.classList.remove('opacity-0');
+            el.classList.add('opacity-100');
+            el.innerText = statusText;
+            
+            if(status === 'bust') el.style.borderColor = 'red';
+            else if(status === 'stand') el.style.borderColor = '#d4af37';
+            else el.style.borderColor = 'transparent';
+        }
+    </script>
+</body>
+</html>
